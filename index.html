@@ -21,6 +21,7 @@
 <style>
   * { box-sizing: border-box; }
   html, body { overscroll-behavior: none; }   /* 下へのスワイプで再読み込みされないように */
+  body:not(.done) { height: 100dvh; overflow: hidden; }   /* あそんでいる間は、ページが動かないように画面ぴったりに固定（結果が出たら下の応援欄まで見られる） */
   body { margin: 0; padding: 6px; min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; font-family: "KkHand", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif; background: #cdbf9f; color: #3a3844; text-align: center; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overflow-x: hidden; }
   #stage { position: relative; margin: 0 auto; width: min(100%, calc((100dvh - 128px) * 0.6)); aspect-ratio: 3 / 5; overflow: hidden; border-radius: 6px; touch-action: none; cursor: crosshair; background: #f7f2e6; box-shadow: 0 3px 0 #b3a482, 0 8px 18px #0003; }
   #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -36,10 +37,11 @@
   @keyframes pon { 0%, 100% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.05); } }
   #undo { position: absolute; left: 8px; bottom: 5.3%; margin: 0; padding: 4px 11px; font-size: 13px; background: #fffc; display: none; }
   #wipe { position: absolute; left: 8px; bottom: 10.6%; margin: 0; padding: 4px 11px; font-size: 13px; background: #fffc; display: none; }
+  #ff { position: absolute; right: 8px; top: 11%; margin: 0; padding: 4px 12px; font-size: 15px; background: #fffc; display: none; letter-spacing: 1px; }
   #prev { position: absolute; left: 8px; bottom: 13%; margin: 0; padding: 5px 13px; font-size: 14px; background: #ffe89a; display: none; }
   /* とても小さい画面（スマホの横向きなど）では、ボタンも枠に合わせて小さくして、重ならないようにする */
   #stage { container-type: inline-size; }
-  @container (max-width: 400px) { #go { font-size: 5cqw; padding: 0.36em 1.1em; } #undo, #wipe { font-size: 3.5cqw; padding: 0.3em 0.75em; } #prev { font-size: 3.8cqw; padding: 0.35em 0.9em; } #mute { font-size: 3.2cqw; padding: 0.25em 0.8em; } #mode button { font-size: 4cqw; padding: 0.4em 1.1em; } }
+  @container (max-width: 400px) { #go { font-size: 5cqw; padding: 0.36em 1.1em; } #undo, #wipe { font-size: 3.5cqw; padding: 0.3em 0.75em; } #prev { font-size: 3.8cqw; padding: 0.35em 0.9em; } #mute { font-size: 3.2cqw; padding: 0.25em 0.8em; } #ff { font-size: 4cqw; padding: 0.25em 0.8em; } #mode button { font-size: 4cqw; padding: 0.4em 1.1em; } }
   #again { background: #e8504a; color: #fff; }
   #after { visibility: hidden; }
   #note { font-size: 13px; min-height: 18px; }
@@ -59,6 +61,7 @@
 <div id="stage">
   <canvas id="cv"></canvas>
   <button id="mute"></button>
+  <button id="ff"></button>
   <button id="go">かかってこい！</button>
   <button id="undo">1つ消す</button>
   <button id="wipe">全部消す</button>
@@ -119,8 +122,8 @@ function rnd() {
 const rr = (a, b) => a + rnd() * (b - a);
 
 /* ---- 音 ---- */
-let muted = false, best = 0;
-try { muted = localStorage.getItem('kasa-mute') === '1'; best = +localStorage.getItem('kasa-sec') || 0; } catch (e) {}
+let muted = false, best = 0, speed = 1;   // speed＝早送りの倍率（1・2・3）
+try { speed = Math.min(3, Math.max(1, +localStorage.getItem('kasa-speed') || 1) | 0); muted = localStorage.getItem('kasa-mute') === '1'; best = +localStorage.getItem('kasa-sec') || 0; } catch (e) {}
 const AC = window.AudioContext || window.webkitAudioContext;
 let actx = null, master = null, rainH = null, windH = null, penGain = null;
 const bufs = {}, lastSfx = {};
@@ -154,7 +157,7 @@ function play(name, vol = 1, rate = 1, loop = false) {
 // 同じ音を短い間にくり返し鳴らさない（gap 秒あける）
 function sfx(name, vol, rate, gap) {
   const now = performance.now() / 1000;
-  if (gap && now - (lastSfx[name] || 0) < gap) return;
+  if (gap && now - (lastSfx[name] || 0) < gap * speed) return;   // 早送り中は、同じ音の間をのばして、重なりすぎないように
   lastSfx[name] = now;
   play(name, vol, rate);
 }
@@ -1031,6 +1034,8 @@ cv.addEventListener('pointermove', e => {
 cv.addEventListener('pointerup', endStroke);
 cv.addEventListener('pointercancel', endStroke);
 cv.addEventListener('contextmenu', e => e.preventDefault());
+// あそんでいる間は、指でなぞってもページが動かないように（iPhone の Safari は touch-action だけでは止まらないことがある）。ボタンを押す・結果の画像の表示は今までどおり
+document.addEventListener('touchmove', e => { if (!document.body.classList.contains('done') && !e.target.closest('#viewer')) e.preventDefault(); }, { passive: false });
 
 /* ---- 絵：人 ---- */
 const LOOK = {
@@ -1653,15 +1658,29 @@ function frame(ts) {
   const dt = Math.min(0.05, (ts - lastT) / 1000 || 0); lastT = ts;
   if (document.hidden || !auto) return;
   acc = Math.min(0.05, acc + dt);                                         // 計算は いつも 1/60 秒きざみ（画面の速さが違っても、傘の強さが同じになる）
-  while (acc >= 1 / 60 - 1e-4) { update(1 / 60); acc -= 1 / 60; }
+  const t0 = performance.now();
+  while (acc >= 1 / 60 - 1e-4) {
+    update(1 / 60); acc -= 1 / 60;
+    // 早送り：同じ 1/60 秒の計算を、倍率の回数だけ多く回す（計算のきざみは同じなので、傘の強さも結果も変わらない）。重い時は、回数を減らして画面を守る
+    if (speed > 1 && inRun()) for (let k = 1; k < speed && performance.now() - t0 < 11; k++) update(1 / 60);
+  }
+  syncFF();
   if (penGain && actx) penGain.gain.value = S.stroke ? 0.05 * S.stroke.sp : 0;
   if (S.stroke) S.stroke.sp *= 0.8;
   render();
 }
+function inRun() { return S.state === 'storm' || S.state === 'calm'; }
+let ffShown = false;
+function syncFF() {
+  const on = inRun();
+  if (on !== ffShown) { ffShown = on; $('ff').style.display = on ? 'block' : 'none'; }
+  if (on) { const t = '▶▶ ' + speed + '倍'; if ($('ff').textContent !== t) $('ff').textContent = t; }
+}
+function nextSpeed() { speed = speed % 3 + 1; try { localStorage.setItem('kasa-speed', String(speed)); } catch (e) {} sfx('open', 0.3, 0.8 + speed * 0.2); syncFF(); }
 function pickMode(v) { if (S.state !== 'draw' || hard === v) return; setHard(v); sfx(v ? 'thunder' : 'open', 0.5); ui(); }
 reset(); ui();
 requestAnimationFrame(frame);
-for (const [id, f] of [['go', goStorm], ['undo', undo], ['wipe', wipe], ['prev', recall], ['easy', () => pickMode(false)], ['hard', () => pickMode(true)]]) {
+for (const [id, f] of [['go', goStorm], ['undo', undo], ['wipe', wipe], ['prev', recall], ['ff', nextSpeed], ['easy', () => pickMode(false)], ['hard', () => pickMode(true)]]) {
   $(id).addEventListener('pointerdown', e => e.stopPropagation());
   $(id).addEventListener('click', e => { e.stopPropagation(); audioInit(); if (actx && actx.state === 'suspended') actx.resume(); f(); });
 }
