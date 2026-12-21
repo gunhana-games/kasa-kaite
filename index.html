@@ -38,10 +38,12 @@
   #undo { position: absolute; left: 8px; bottom: 5.3%; margin: 0; padding: 4px 11px; font-size: 13px; background: #fffc; display: none; }
   #wipe { position: absolute; left: 8px; bottom: 10.6%; margin: 0; padding: 4px 11px; font-size: 13px; background: #fffc; display: none; }
   #ff { position: absolute; right: 8px; top: 11%; margin: 0; padding: 4px 12px; font-size: 15px; background: #fffc; display: none; letter-spacing: 1px; }
+  #bonus { position: absolute; right: 8px; bottom: 13%; margin: 0; padding: 5px 13px; font-size: 14px; background: #fffdf6e6; display: none; border-color: #d4691f; color: #a8501a; }
+  #bonus.on { background: #ffd9a8; }
   #prev { position: absolute; left: 8px; bottom: 13%; margin: 0; padding: 5px 13px; font-size: 14px; background: #ffe89a; display: none; }
   /* とても小さい画面（スマホの横向きなど）では、ボタンも枠に合わせて小さくして、重ならないようにする */
   #stage { container-type: inline-size; }
-  @container (max-width: 400px) { #go { font-size: 5cqw; padding: 0.36em 1.1em; } #undo, #wipe { font-size: 3.5cqw; padding: 0.3em 0.75em; } #prev { font-size: 3.8cqw; padding: 0.35em 0.9em; } #mute { font-size: 3.2cqw; padding: 0.25em 0.8em; } #ff { font-size: 4cqw; padding: 0.25em 0.8em; } #mode button { font-size: 4cqw; padding: 0.4em 1.1em; } }
+  @container (max-width: 400px) { #go { font-size: 5cqw; padding: 0.36em 1.1em; } #undo, #wipe { font-size: 3.5cqw; padding: 0.3em 0.75em; } #prev { font-size: 3.8cqw; padding: 0.35em 0.9em; } #mute { font-size: 3.2cqw; padding: 0.25em 0.8em; } #ff { font-size: 4cqw; padding: 0.25em 0.8em; } #bonus { font-size: 3.6cqw; padding: 0.3em 0.85em; } #mode button { font-size: 4cqw; padding: 0.4em 1.1em; } }
   #again { background: #e8504a; color: #fff; }
   #after { visibility: hidden; }
   #note { font-size: 13px; min-height: 18px; }
@@ -52,6 +54,13 @@
   #links a { font-size: 13px; text-decoration: none; padding: 5px 14px; border: 1.5px solid #3a384499; border-radius: 999px; color: #3a3844; background: #fff8; }
   #links a.x { display: none; }
   body.done #links a.x { display: inline-block; }
+  /* 月額メンバーの合言葉の入口（最初の画面）。リンクの列に ならべる。開いた入力欄は 下に重ねて、ページが伸びないように */
+  #links [data-gh-member] { width: auto; max-width: none; margin: 0; }
+  #links .gh-mem-now { display: none; }
+  #links .gh-mem-open { padding: 5px 4px; font-size: 13px; }
+  .gh-member .gh-mem-box { position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); width: min(340px, calc(100% - 16px)); z-index: 8; box-shadow: 0 6px 20px #0004; }
+  .gh-member input { user-select: text; -webkit-user-select: text; }
+  body.done [data-gh-member] { display: none; }
   /* 応援欄（gunhana-support.js）は結果が出てから */
   [data-gh-support] { display: none; }
   body.done [data-gh-support] { display: block; }
@@ -62,6 +71,7 @@
   <canvas id="cv"></canvas>
   <button id="mute"></button>
   <button id="ff"></button>
+  <button id="bonus"></button>
   <button id="go">かかってこい！</button>
   <button id="undo">1つ消す</button>
   <button id="wipe">全部消す</button>
@@ -82,12 +92,13 @@
 <div id="links">
   <a class="more" href="https://gunhana.com/">ほかのゲームも遊ぶ</a>
   <a class="x" href="https://x.com/gunhana_games" target="_blank" rel="noopener">作者のX</a>
+  <div data-gh-member></div>
 </div>
 <div data-gh-support></div>
 <audio id="bgm" src="bgm.mp3?v=1" loop preload="auto"></audio>
 
-<script src="scenes.js?v=16"></script>
-<script src="font.js?v=9"></script>
+<script src="scenes.js?v=17"></script>
+<script src="font.js?v=10"></script>
 <script src="audio.js?v=3"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -216,6 +227,17 @@ function pathOf(c, P, ox = 0, oy = 0) {
 /* ---- 背景（紙・町）。1回だけ絵にして使い回す ---- */
 const bgCv = document.createElement('canvas'); bgCv.width = W * SC; bgCv.height = H * SC;
 let bgDirty = true;
+// 海の上編の背景：遠くの海・ヨット・灯台（うすい鉛筆）。地面は 桟橋の板
+function seaBack(c, r) {
+  c.globalAlpha = 0.4;
+  c.beginPath(); c.moveTo(-10, G - 150); c.lineTo(W + 10, G - 150); c.lineTo(W + 10, G); c.lineTo(-10, G); c.closePath(); c.fillStyle = 'rgba(120,180,212,.28)'; c.fill();
+  pen(c, 2, '#6d96b4'); for (let y = G - 130; y < G - 10; y += 24) { c.beginPath(); for (let x = -10; x <= W + 10; x += 14) { const yy = y + Math.sin(x * 0.05 + y) * 4; x === -10 ? c.moveTo(x, yy) : c.lineTo(x, yy); } c.stroke(); }
+  skRect(c, 96, G - 330, 52, 190, 70, 1.2); c.fillStyle = '#f4efe6'; c.fill(); pen(c, 2.4, '#8c8778'); c.stroke();
+  skRect(c, 96, G - 290, 52, 34, 71, 0.6); c.fillStyle = '#e8504a'; c.fill(); c.stroke(); skRect(c, 96, G - 220, 52, 34, 72, 0.6); c.fillStyle = '#e8504a'; c.fill(); c.stroke();
+  skPath(c, [[90, G - 330], [122, G - 372], [154, G - 330]], 73, true, 0.6); c.fillStyle = '#d9c9a8'; c.fill(); c.stroke();
+  for (const [x, y, k] of [[430, G - 170, 1], [600, G - 120, 0.7]]) { pen(c, 2.4, '#8c8778'); skLine(c, x, y, x, y - 130 * k, x, 0.6); c.stroke(); skPath(c, [[x + 4, y - 124 * k], [x + 60 * k, y - 24 * k], [x + 4, y - 24 * k]], x + 1, true, 0.6); c.fillStyle = '#fffdf6'; c.fill(); c.stroke(); skPath(c, [[x - 70 * k, y], [x + 70 * k, y], [x + 46 * k, y + 22 * k], [x - 44 * k, y + 22 * k]], x + 2, true, 0.6); c.fillStyle = '#d9c9a8'; c.fill(); c.stroke(); }
+  c.globalAlpha = 1;
+}
 function buildBg() {
   bgDirty = false;
   const c = bgCv.getContext('2d'), saveBoil = boil; boil = 3;
@@ -227,6 +249,8 @@ function buildBg() {
   const vg = c.createRadialGradient(W / 2, H / 2, 300, W / 2, H / 2, 820);
   vg.addColorStop(0, 'rgba(160,130,70,0)'); vg.addColorStop(1, 'rgba(160,130,70,.16)');
   c.fillStyle = vg; c.fillRect(0, 0, W, H);
+  if (bonus === 'sea') seaBack(c, r);
+  else {
   // 遠くの町（うすい鉛筆。判定のない物なので ひかえめに）
   c.globalAlpha = 0.33;
   const bld = [[130, 250, 110], [250, 330, 90], [350, 210, 120], [480, 300, 100], [560, 240, 70]];
@@ -237,12 +261,13 @@ function buildBg() {
   // 街灯
   skLine(c, 300, G, 300, G - 300, 90, 1); c.stroke(); skPath(c, [[300, G - 300], [312, G - 322], [338, G - 318]], 91); c.stroke(); skOval(c, 342, G - 312, 12, 7, 92); c.stroke();
   c.globalAlpha = 1;
+  }
   // 地面
   pen(c, 3.2); skPath(c, [[-10, G + 1], [120, G + 3], [260, G], [400, G + 3], [560, G + 1], [730, G + 2]], 20, false, 1); c.stroke();
   pen(c, 1.6, '#9d9788');
   for (let x = 6; x < W; x += 26) { skLine(c, x + r() * 10, G + 14 + r() * 8, x + 16 + r() * 8, G + 12 + r() * 10, x); c.stroke(); }
-  // 水たまり
-  [[210, G + 44, 62, 11], [430, G + 70, 84, 13], [560, G + 36, 40, 8]].forEach(([x, y, rx, ry], i) => {
+  // 水たまり（海の上は 桟橋の板の すきま）
+  if (bonus !== 'sea') [[210, G + 44, 62, 11], [430, G + 70, 84, 13], [560, G + 36, 40, 8]].forEach(([x, y, rx, ry], i) => {
     skOval(c, x, y, rx, ry, 30 + i, 1.4); c.fillStyle = 'rgba(91,155,213,.2)'; c.fill(); pen(c, 2, BLUE); c.stroke();
   });
   boil = saveBoil;
@@ -278,10 +303,51 @@ if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]clear=1/.test(l
 // ハードモード（最後まで耐えると ひらく）。じこベストは べつに数える
 let hard = false;
 function setHard(v) {
-  hard = v && seen >= WAVES.length;
-  try { best = +localStorage.getItem(hard ? 'kasa-sec-hard' : 'kasa-sec') || 0; localStorage.setItem('kasa-hard', hard ? '1' : '0'); } catch (e) { best = 0; }
+  hard = v && !bonus && seen >= WAVES.length;
+  try { best = +localStorage.getItem(bestKey()) || 0; localStorage.setItem('kasa-hard', hard ? '1' : '0'); } catch (e) { best = 0; }
 }
 try { if (localStorage.getItem('kasa-hard') === '1') setHard(true); } catch (e) {}
+
+/* ---- 月額メンバーのおまけ（段は共通ファイル gunhana-support.js が教えてくれる。読めなくても、無料の遊びはふつうに動く） ---- */
+// 0＝なし / 1＝おやつ（限定の災害・色・飾り・サポーターの印） / 2＝ごはん（海の上編） / 3＝ごちそう（ゲーム側で作る物はなし）
+const lvl = () => { try { return window.ghMember ? window.ghMember.level() : 0; } catch (e) { return 0; } };
+const BONUS_NEED = { snack: 1, sea: 2 };
+const inkCol = () => { const L = lvl() >= 1 ? CFG.colors.concat(CFG.memberColors) : CFG.colors; return L[S.colorI % L.length]; };   // おやつ：インクの色が4つ ふえる
+let bonus = '', seenFree = 0, bonusWant = '';          // bonus＝いま遊んでいる おまけの版 / bonusWant＝前に選んでいた版（段が読めたら もどす）
+try { bonusWant = localStorage.getItem('kasa-bonus') || ''; } catch (e) {}
+const bestKey = () => bonus ? 'kasa-sec-' + bonus : hard ? 'kasa-sec-hard' : 'kasa-sec';   // おまけの記録は べつのキー（無料の記録を上書きしない）
+function setBonus(b) {
+  if (b && lvl() < BONUS_NEED[b]) b = '';
+  if (b === bonus) return;
+  if (!bonus) seenFree = seen;
+  bonus = b;
+  WAVES.length = 0; WAVES.push(...(b === 'sea' ? WAVES_SEA : b === 'snack' ? WAVES_SNACK : WAVES_FREE));
+  if (b) { seen = WAVES.length; hard = false; }          // おまけの版は 全部ひらいた形で始める。無料の「会った災害」の記録は さわらない
+  else { seen = seenFree; let h = false; try { h = localStorage.getItem('kasa-hard') === '1'; } catch (e) {} hard = h && seen >= WAVES.length; }
+  try { best = +localStorage.getItem(bestKey()) || 0; localStorage.setItem('kasa-bonus', bonus); } catch (e) { best = 0; }
+  bgDirty = true;
+}
+function syncMember() {                                    // 段が読めた・変わった時。読み込み直しなしで 鍵の表示を直す
+  if (S && S.state === 'draw' && !hasUmb()) {
+    if (bonus && lvl() < BONUS_NEED[bonus]) setBonus('');
+    else if (!bonus && bonusWant && lvl() >= BONUS_NEED[bonusWant]) setBonus(bonusWant);
+  }
+  const q = ITEMS.find(v => v.id === item); if (q && q.member && lvl() < q.member) { item = ''; try { localStorage.setItem('kasa-item', ''); } catch (e) {} }
+  ui();
+}
+addEventListener('gh-member', syncMember);
+function memberToast(t, where) {
+  sfx('noink', 0.5);
+  S.pops.push({ x: W / 2, y: 820, text: t, col: '#d4691f', size: 44, t: 0, long: true });
+  if (where) S.pops.push({ x: W / 2, y: 880, text: WORDS.memberWhere, col: '#6d6a78', size: 30, t: 0, long: true });
+}
+function cycleBonus() {
+  if (S.state !== 'draw' || hasUmb()) return;
+  if (lvl() < 1) { memberToast(WORDS.memberOnly, true); return; }
+  const order = ['', 'snack', 'sea'], next = order[(order.indexOf(bonus) + 1) % 3];
+  if (next && lvl() < BONUS_NEED[next]) { memberToast(WORDS.seaOnly, false); setBonus(''); ui(); return; }
+  setBonus(next); sfx(next ? 'open' : 'fall', 0.5, 1.2); ui();
+}
 
 // 前にかいた傘（手の場所からの位置で おぼえる）。かく画面で呼びだして 手直しできる
 let lastUmb = null;
@@ -469,7 +535,7 @@ function stepBody(h) {
 function updateBody(dt) {
   for (const n of S.nodes) n.load = 0;
   for (const p of [...S.pools, ...S.pocks]) for (const n of p.ns) n.load += CFG.poolLoad * p.w / Math.max(3, p.ns.length);
-  for (const q of S.things) if (q.sit) for (const k of [-1, 0, 1]) { const m = q.sit.st.nodes[q.sit.i + k]; if (m) m.load += q.d.load * (k ? 450 : 900); }
+  for (const q of S.things) if (q.sit) for (const k of [-1, 0, 1]) { const m = q.sit.st.nodes[q.sit.i + k]; if (m) m.load += q.d.load * eff('loadMul', 1) * (k ? 450 : 900); }
   stepBody(dt / 2); stepBody(dt / 2);
   // 曲がりすぎると ひびが入る
   if (S.state === 'storm') for (const st of S.strokes) {
@@ -733,8 +799,8 @@ function pour(n, w) {
 
 /* ---- 落ちてくる物 ---- */
 function spawnThing(type) {
-  const d = CFG.things[type], vx = S.wind * 200 + rr(-40, 40), near = type === 'tub' || type === 'meteor';
-  S.things.push({ type, d, r: d.r * rr(0.88, 1.12), x: (near ? S.x + rr(-1, 1) * d.aim : rr(20, W - 20)) - vx * 0.6 + (type === 'meteor' ? 90 : 0), y: -60, vx: type === 'meteor' ? vx - 110 : vx, vy: d.vy * 0.8, rot: rnd() * 6, vr: rr(-5, 5), sit: null, t: 0, cd: 0, hits: 0, rest: 0 });
+  const d = CFG.things[type], vx = S.wind * 200 + rr(-40, 40), near = d.kind === 'tub' || d.kind === 'meteor', met = d.kind === 'meteor';
+  S.things.push({ type, d, r: d.r * rr(0.88, 1.12), x: (near ? S.x + rr(-1, 1) * d.aim : rr(20, W - 20)) - vx * 0.6 + (met ? 90 : 0), y: -60, vx: met ? vx - 110 : vx, vy: d.vy * 0.8, rot: rnd() * 6, vr: rr(-5, 5), sit: null, t: 0, cd: 0, hits: 0, rest: 0 });
 }
 function nearestSeg(x, y, r) {
   let bs = null, bt = 0;
@@ -757,11 +823,11 @@ function hitUmb(q, h) {
   const s = h.s, d = q.d;
   hurt(s, d.dmg * S.power);
   for (const [n, m] of [[s.a, 1 - h.t], [s.b, h.t]]) if (!n.pin) n.py -= d.push * m / 120;
-  if (q.type === 'tub') {
+  if (d.kind === 'tub') {
     for (const k of [-2, -1, 1, 2]) { const g2 = s.st.segs[s.i + k]; if (g2) hurt(g2, d.dmg * S.power * 0.45); }
     if (q.hits) S.shake = Math.max(S.shake, 3); else { S.shake = Math.max(S.shake, 8); hitStop(CFG.stopTub); }   // はね返って また当たった分は かるく
     sfx('tub', 0.8, rr(0.92, 1.08), 0.05);
-  } else if (q.type === 'hail') sfx('ice', 0.4, rr(0.8, 1.5), 0.04);
+  } else if (d.kind === 'hail') sfx('ice', 0.4, rr(0.8, 1.5), 0.04);
   else { sfx('frog', 0.5, rr(0.9, 1.4), 0.04); q.sit = h.t < 0.5 ? s.a : s.b; q.t = 0; q.leave = rr(d.sit[0], d.sit[1]); return; }
   let nx = -(s.b.y - s.a.y), ny = s.b.x - s.a.x; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l; if (ny > 0) { nx = -nx; ny = -ny; }
   const vn = q.vx * nx + q.vy * ny; if (vn < 0) { q.vx -= 1.5 * vn * nx; q.vy -= 1.45 * vn * ny; }
@@ -769,14 +835,14 @@ function hitUmb(q, h) {
 }
 function hitPerson(q) {
   q.hitP = true; S.p.flinch = 0.5;
-  if (q.type === 'tub') { S.hitStop = 0.08; S.shake = 10; S.fx.push({ t: 'star', x: S.x, y: headTop() - 8, life: 0.9, max: 0.9 }); }
-  sfx(q.type === 'tub' ? 'tub' : 'hit', 0.7, 1, 0.05);
+  if (q.d.kind === 'tub') { S.hitStop = 0.08; S.shake = 10; S.fx.push({ t: 'star', x: S.x, y: headTop() - 8, life: 0.9, max: 0.9 }); }
+  sfx(q.d.kind === 'tub' ? 'tub' : 'hit', 0.7, 1, 0.05);
   q.vy = -260; q.vx = rr(-160, 160); q.cd = 9;
-  wetPerson(q.d.wet, q.x, q.y);
+  wetPerson(q.d.wet * eff('hitWet', 1), q.x, q.y);
 }
 function updateThings(dt) {
   const w = S.wave;
-  if (S.state === 'storm' && S.wt < w.t - 0.8) for (const k of ['hail', 'tub', 'frog', 'meteor']) if (w[k]) {
+  if (S.state === 'storm' && S.wt < w.t - 0.8) for (const k in CFG.things) if (w[k]) {
     S.acc[k] = (S.acc[k] === undefined ? 0.6 : S.acc[k]) + w[k] * S.power * dt;
     while (S.acc[k] >= 1) { S.acc[k] -= rr(0.8, 1.2); spawnThing(k); }
   }
@@ -792,12 +858,12 @@ function updateThings(dt) {
     for (let k = 0; k < 2 && !dead && !q.sit; k++) {
       q.x += q.vx * dt / 2; q.y += q.vy * dt / 2;
       const h = q.cd <= 0 && nearestSeg(q.x, q.y, q.r + CFG.lineW / 2);
-      if (h) { if (q.type === 'meteor') { blast(q); dead = true; } else hitUmb(q, h); break; }
-      if (!q.hitP && q.cd <= 0.12 && personAt(q.x, q.y, q.r * 0.6)) { if (q.type === 'meteor') { blast(q); dead = true; } hitPerson(q); break; }
+      if (h) { if (d.kind === 'meteor') { blast(q); dead = true; } else hitUmb(q, h); break; }
+      if (!q.hitP && q.cd <= 0.12 && personAt(q.x, q.y, q.r * 0.6)) { if (d.kind === 'meteor') { blast(q); dead = true; } hitPerson(q); break; }
       if (q.y > G - q.r * 0.5 && q.vy > 0) {
-        if (q.type === 'meteor') { q.y = G; blast(q); dead = true; }
-        else if (q.type === 'frog') { q.vy = -330; q.vx = (q.x > S.x ? 1 : -1) * rr(140, 240); q.cd = 9; q.hitP = true; }
-        else if (q.vy > 200 && q.hits < 4) { q.vy *= -0.35; q.hits += 2; if (q.type === 'tub') sfx('tub', 0.35, 1.2, 0.1); }
+        if (d.kind === 'meteor') { q.y = G; blast(q); dead = true; }
+        else if (d.hop) { q.vy = -330; q.vx = (q.x > S.x ? 1 : -1) * rr(140, 240); q.cd = 9; q.hitP = true; }
+        else if (q.vy > 200 && q.hits < 4) { q.vy *= -0.35; q.hits += 2; if (d.kind === 'tub') sfx('tub', 0.35, 1.2, 0.1); }
         else { q.y = G - q.r * 0.5; q.vy = 0; q.vx *= 0.9; q.vr = 0; q.rest += dt; if (q.rest > 1) dead = true; }
       }
     }
@@ -950,7 +1016,7 @@ function updateClear(dt) {
 }
 function saveBest() {
   S.sec = Math.round(S.sec);
-  if (S.sec > best) { S.newBest = true; best = S.sec; try { localStorage.setItem(hard ? 'kasa-sec-hard' : 'kasa-sec', String(best)); } catch (e) {} }
+  if (S.sec > best) { S.newBest = true; best = S.sec; try { localStorage.setItem(bestKey(), String(best)); } catch (e) {} }
 }
 function gameOver(cause) {
   if (S.state !== 'storm') return;
@@ -966,10 +1032,12 @@ function gameOver(cause) {
 /* ---- 線をかく（始まる前の1回だけ） ---- */
 function posOf(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
 // 飾りの列（地面の下）。もう一度おすと外れる
-const ITEM_X = i => 222 + i * 92, ITEM_Y = 1001;
+const ITEM_X = i => 150 + i * 84, ITEM_Y = 1001;
+const memberLocked = q => !!q.member && lvl() < q.member;
 function pickItem(x, y) {
-  const i = ITEMS.findIndex((q, k) => Math.hypot(x - ITEM_X(k), y - ITEM_Y) < 44); if (i < 0) return false;
+  const i = ITEMS.findIndex((q, k) => Math.hypot(x - ITEM_X(k), y - ITEM_Y) < 40); if (i < 0) return false;
   const q = ITEMS[i]; S.tip = { i, t: 2.6 };
+  if (memberLocked(q)) { sfx('noink', 0.5, 1, 0.05); S.tip.no = 0.3; return true; }
   if (seen < q.need) { sfx('noink', 0.5, 1, 0.05); S.tip.no = 0.3; return true; }
   item = item === q.id ? '' : q.id; sfx(item ? 'open' : 'fall', 0.6, 1.2);
   try { localStorage.setItem('kasa-item', item); } catch (e) {}
@@ -979,7 +1047,7 @@ function beginStroke(x, y) {
   if (S.state !== 'draw') return;
   if (hasUmb() && pickItem(x, y)) return;
   if (S.ink < 2) { S.inkShake = 0.3; sfx('noink', 0.6, 1, 0.1); return; }
-  S.stroke = { pts: [{ x, y }], len: 0, col: CFG.colors[S.colorI % CFG.colors.length], sp: 0 };
+  S.stroke = { pts: [{ x, y }], len: 0, col: inkCol(), sp: 0 };
 }
 function moveStroke(x, y) {
   const st = S.stroke; if (!st) return;
@@ -1017,7 +1085,8 @@ function ui() {
   $('go').style.display = pre; $('undo').style.display = pre;
   $('wipe').style.display = pre === 'block' && S.strokes.filter(q => q.on).length > 1 ? 'block' : 'none';
   $('prev').style.display = S.state === 'draw' && !hasUmb() && lastUmb ? 'block' : 'none';
-  $('mode').style.display = S.state === 'draw' && !hasUmb() && seen >= WAVES.length ? 'flex' : 'none';
+  $('mode').style.display = S.state === 'draw' && !hasUmb() && !bonus && seen >= WAVES.length ? 'flex' : 'none';
+  $('bonus').style.display = S.state === 'draw' && !hasUmb() ? 'block' : 'none'; $('bonus').textContent = bonus ? WORDS.bonusName[bonus] : WORDS.bonusBtn; $('bonus').classList.toggle('on', !!bonus);
   $('easy').classList.toggle('on', !hard); $('hard').classList.toggle('on', hard);
 }
 $('stage').addEventListener('pointerdown', e => {
@@ -1035,7 +1104,7 @@ cv.addEventListener('pointerup', endStroke);
 cv.addEventListener('pointercancel', endStroke);
 cv.addEventListener('contextmenu', e => e.preventDefault());
 // あそんでいる間は、指でなぞってもページが動かないように（iPhone の Safari は touch-action だけでは止まらないことがある）。ボタンを押す・結果の画像の表示は今までどおり
-document.addEventListener('touchmove', e => { if (!document.body.classList.contains('done') && !e.target.closest('#viewer')) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', e => { if (!document.body.classList.contains('done') && !e.target.closest('#viewer, .gh-mem-box')) e.preventDefault(); }, { passive: false });
 
 /* ---- 絵：人 ---- */
 const LOOK = {
@@ -1223,6 +1292,35 @@ function drawThing(c, type, x, y, r, rotA, sd) {
     for (let i = 3; i > 0; i--) { c.fillStyle = ['#f7d23c', '#f2a81d', '#e8504a'][i - 1]; skPath(c, [[-r * 0.9, r * 0.2], [r * 0.2 + i * 10, -r * 1.3 - i * 17 + hsh(i) * 12], [r * 0.95, -r * 0.1], [0, r * 0.9]], sd + i, true, 1.4); c.fill(); }
     skPath(c, [[-r, 0], [-r * 0.6, -r * 0.8], [r * 0.4, -r * 0.9], [r, -r * 0.1], [r * 0.6, r * 0.8], [-r * 0.5, r * 0.9]], sd, true, 0.6); fillStroke(c, '#8a7a72', 3);
     pen(c, 2.2); c.beginPath(); c.arc(-r * 0.25, -r * 0.1, r * 0.22, 0, 6.3); c.moveTo(r * 0.5, r * 0.3); c.arc(r * 0.35, r * 0.3, r * 0.15, 0, 6.3); c.stroke();
+  } else if (type === 'poop') {
+    c.rotate(rotA * 0.3); skPath(c, [[-r * 0.9, r * 0.5], [-r * 0.6, -r * 0.1], [-r * 0.2, -r * 0.9], [r * 0.3, -r * 0.3], [r * 0.9, r * 0.5], [0, r * 0.9]], sd, true, 0.4); fillStroke(c, '#f4efe6', 2.4);
+    c.fillStyle = '#8a6a48'; c.beginPath(); c.arc(r * 0.1, r * 0.2, r * 0.3, 0, 6.3); c.fill();
+  } else if (type === 'laundry') {
+    c.rotate(Math.sin(rotA) * 0.5); c.scale(r / 24, r / 24); skPath(c, [[-12, -22], [0, -17], [12, -22], [32, -9], [24, 3], [15, -3], [16, 24], [-16, 24], [-15, -3], [-24, 3], [-32, -9]], sd, true, 0.4); fillStroke(c, ['#fff', '#ffd9e0', '#d6ecff'][Math.floor(sd) % 3], 2.8);
+  } else if (type === 'bucket') {
+    c.rotate(Math.sin(rotA) * 0.6); skPath(c, [[-r * 0.8, -r * 0.55], [r * 0.8, -r * 0.55], [r * 0.58, r * 0.6], [-r * 0.58, r * 0.6]], sd, true, 0.5); fillStroke(c, '#e8504a', 3);
+    pen(c, 2.4); c.beginPath(); c.arc(0, -r * 0.55, r * 0.92, Math.PI, 0); c.stroke(); c.beginPath(); c.ellipse(0, -r * 0.55, r * 0.8, r * 0.16, 0, 0, 6.3); fillStroke(c, '#f4a6a1', 2.6);
+  } else if (type === 'gull') {
+    const f = Math.sin(rotA * 2) * 0.5; c.rotate(Math.sin(rotA) * 0.2);
+    for (const q of [-1, 1]) { c.save(); c.scale(q, 1); c.beginPath(); c.moveTo(-r * 0.2, -r * 0.1); c.quadraticCurveTo(r * 0.6, -r * (1.3 + f), r * 1.7, -r * (0.7 + f)); c.quadraticCurveTo(r * 0.9, -r * 0.4, r * 0.4, r * 0.2); c.closePath(); fillStroke(c, '#e6edf3', 2.4); c.restore(); }
+    skOval(c, 0, 0, r * 0.7, r * 0.55, sd, 0.4); fillStroke(c, '#fff', 2.6);
+    c.beginPath(); c.moveTo(r * 0.6, -r * 0.05); c.lineTo(r * 1.1, r * 0.1); c.lineTo(r * 0.6, r * 0.22); c.closePath(); fillStroke(c, '#f2a81d', 2); c.fillStyle = PEN; c.beginPath(); c.arc(r * 0.35, -r * 0.12, 2.2, 0, 6.3); c.fill();
+  } else if (type === 'jelly') {
+    pen(c, 2.6, '#d97aa8'); for (const q of [-0.6, -0.2, 0.2, 0.6]) { c.beginPath(); c.moveTo(q * r, 0); c.quadraticCurveTo(q * r + Math.sin(rotA * 2 + q * 5) * r * 0.3, r * 0.7, q * r, r * 1.3); c.stroke(); }
+    c.beginPath(); c.moveTo(-r, 0); c.quadraticCurveTo(-r, -r * 1.1, 0, -r * 1.1); c.quadraticCurveTo(r, -r * 1.1, r, 0); c.closePath(); fillStroke(c, '#f7b6d6', 2.8);
+    c.fillStyle = PEN; for (const q of [-1, 1]) { c.beginPath(); c.arc(q * r * 0.35, -r * 0.5, 2.2, 0, 6.3); c.fill(); }
+  } else if (type === 'fish') {
+    c.rotate(Math.sin(rotA) * 0.5 - 0.3); skPath(c, [[-r * 1.2, 0], [-r * 0.2, -r * 0.6], [r * 0.9, 0], [-r * 0.2, r * 0.6]], sd, true, 0.4); fillStroke(c, '#a9cfe2', 2.6);
+    c.beginPath(); c.moveTo(r * 0.8, 0); c.lineTo(r * 1.6, -r * 0.6); c.lineTo(r * 1.6, r * 0.6); c.closePath(); fillStroke(c, '#7fb0cc', 2.4);
+    c.fillStyle = PEN; c.beginPath(); c.arc(-r * 0.7, -r * 0.1, 2.2, 0, 6.3); c.fill();
+  } else if (type === 'anchor') {
+    c.rotate(Math.sin(rotA) * 0.4); for (const [w, col] of [[r * 0.3, PEN], [r * 0.16, '#9aa3b5']]) {
+      pen(c, w, col); c.beginPath(); c.moveTo(0, -r * 0.7); c.lineTo(0, r * 0.8); c.moveTo(-r * 0.5, -r * 0.3); c.lineTo(r * 0.5, -r * 0.3); c.moveTo(-r * 0.85, r * 0.2); c.quadraticCurveTo(-r * 0.7, r * 0.9, 0, r * 0.85); c.quadraticCurveTo(r * 0.7, r * 0.9, r * 0.85, r * 0.2); c.stroke();
+      c.beginPath(); c.arc(0, -r * 0.88, r * 0.2, 0, 6.3); c.stroke();
+    }
+  } else if (type === 'iceberg') {
+    skPath(c, [[-r, r * 0.2], [-r * 0.7, -r * 0.5], [-r * 0.2, -r * 1.0], [r * 0.3, -r * 0.6], [r * 0.5, -r * 0.95], [r, -r * 0.1], [r * 0.6, r * 0.8], [-r * 0.5, r * 0.9]], sd, true, 0.6); fillStroke(c, '#d6eef9', 3.2);
+    pen(c, 2.2, '#8fb8cc'); c.beginPath(); c.moveTo(-r * 0.2, -r * 1.0); c.lineTo(-r * 0.1, r * 0.1); c.lineTo(r * 0.5, -r * 0.95); c.moveTo(-r * 0.1, r * 0.1); c.lineTo(-r * 0.5, r * 0.9); c.stroke();
   } else if (type === 'cow') {
     c.rotate(rotA); skPath(c, [[-r, -r * 0.5], [0, -r * 0.6], [r * 0.9, -r * 0.5], [r, r * 0.3], [0, r * 0.45], [-r, r * 0.35]], sd, true, 0.8); fillStroke(c, '#fff', 3);
     c.fillStyle = PEN; c.beginPath(); c.ellipse(-r * 0.3, -r * 0.15, r * 0.3, r * 0.2, 0.3, 0, 6.3); c.ellipse(r * 0.4, r * 0.08, r * 0.2, r * 0.16, 0, 0, 6.3); c.fill();
@@ -1274,29 +1372,40 @@ function drawItem(c, id, x, y, s, a = 0) {
     for (const q of [-1, 1]) { skPath(c, [[0, 2], [q * 8 + w, 30], [q * 16 + w, 26], [q * 5, 0]], 650 + q, true, 0.3); fillStroke(c, '#e0669a', 2.4); }
     for (const q of [-1, 1]) { skPath(c, [[0, 0], [q * 14, -13], [q * 26, -9], [q * 26, 9], [q * 14, 12]], 655 + q, true, 0.5); fillStroke(c, '#ee7fb0', 2.6); }
     c.beginPath(); c.arc(0, 0, 6, 0, 6.3); fillStroke(c, '#e0669a', 2.6);
+  } else if (id === 'keyring') {                                          // 原点＝ひもの上（てるてる坊主と同じ）
+    pen(c, 2); c.beginPath(); c.moveTo(0, 0); c.lineTo(0, 12); c.stroke(); c.beginPath(); c.arc(0, 17, 5, 0, 6.3); c.stroke();
+    for (const q of [-1, 1]) { c.beginPath(); c.ellipse(q * 12, 52, 7, 4, q * -0.4, 0, 6.3); fillStroke(c, '#6fb04d', 2); }
+    skOval(c, 0, 42, 15, 12, 660, 0.4); fillStroke(c, '#8cc95f', 2.6);
+    for (const q of [-1, 1]) { c.beginPath(); c.arc(q * 7, 31, 5.5, 0, 6.3); fillStroke(c, '#fff', 2); c.fillStyle = PEN; c.beginPath(); c.arc(q * 7, 31, 2, 0, 6.3); c.fill(); }
+    pen(c, 2); c.beginPath(); c.arc(0, 40, 6, 0.3, Math.PI - 0.3); c.stroke();
+  } else if (id === 'strawhat') {                                         // 原点＝つばの まんなか
+    skPath(c, [[-22, -2], [-18, -22], [0, -29], [18, -22], [22, -2], [0, 4]], 665, true, 0.4); fillStroke(c, '#f0d596', 2.6);
+    c.beginPath(); c.ellipse(0, 0, 40, 10, 0, 0, 6.3); fillStroke(c, '#f6dfa6', 2.8);
+    pen(c, 5, '#e8504a'); c.beginPath(); c.moveTo(-20, -6); c.quadraticCurveTo(0, 0, 20, -6); c.stroke();
   }
   c.restore();
 }
 function drawWorn(c) {
-  if (item === 'teru') {                                                  // 傘の左のはしに ぶら下がる。傘がなくなったら 棒の先に
+  if (item === 'strawhat') drawItem(c, 'strawhat', S.x, headTop() + 6, 1, S.tilt * 0.3);
+  if (item === 'teru' || item === 'keyring') {                            // 傘の左のはしに ぶら下がる。傘がなくなったら 棒の先に
     let n = S.rim; if (!n || !n.on || !S.nodes.includes(n)) { n = null; for (const q of S.nodes) if (q.on && (!n || q.x < n.x)) n = q; S.rim = n; }
     const [x, y] = n ? [n.x + 6, n.y] : toWorld(0, -S.pole);
-    drawItem(c, 'teru', x, y, 1, clamp(-windAt(x)[0] / 600 - S.vx / 500, -1.2, 1.2) + Math.sin(S.real * 3) * 0.1);
+    drawItem(c, item, x, y, item === 'teru' ? 1 : 0.9, clamp(-windAt(x)[0] / 600 - S.vx / 500, -1.2, 1.2) + Math.sin(S.real * 3) * 0.1);
   } else if (item === 'rod') { const t = topPoint(); drawItem(c, 'rod', t.x, t.y, 1, S.tilt); }
   else if (item === 'ribbon') { const [x, y] = toWorld(0, -S.pole * 0.86); drawItem(c, 'ribbon', x, y, 0.9, S.tilt); }
 }
 // 選ぶ列
 function drawShelf(c) {
   ITEMS.forEach((q, i) => {
-    const x = ITEM_X(i), open = seen >= q.need, on = item === q.id, shake = S.tip && S.tip.i === i && S.tip.no > 0 ? Math.sin(S.real * 80) * 4 : 0;
+    const x = ITEM_X(i), mlock = memberLocked(q), open = seen >= q.need && !mlock, on = item === q.id, shake = S.tip && S.tip.i === i && S.tip.no > 0 ? Math.sin(S.real * 80) * 4 : 0;
     c.save(); c.translate(x + shake, ITEM_Y); if (on) c.scale(1.08, 1.08);
     skOval(c, 0, 0, 36, 35, 660 + i, 1); fillStroke(c, on ? '#ffe89a' : open ? '#fffdf6' : '#e4dfd2', on ? 4.5 : 2.6);
-    if (!open) label(c, '？', 0, 2, 40, F.pen, '#8c8778', 'center', null);
-    else drawItem(c, q.id, ...{ teru: [0, -30, 0.88], boots: [-5, 18, 1.05], rod: [0, 25, 0.88], ribbon: [0, -4, 0.95] }[q.id]);
+    if (!open && !mlock) label(c, '？', 0, 2, 40, F.pen, '#8c8778', 'center', null);
+    else { if (mlock) c.globalAlpha = 0.5; drawItem(c, q.id, ...{ teru: [0, -30, 0.88], boots: [-5, 18, 1.05], rod: [0, 25, 0.88], ribbon: [0, -4, 0.95], keyring: [0, -28, 0.9], strawhat: [0, 8, 0.62] }[q.id]); c.globalAlpha = 1; if (mlock) label(c, '★', 22, -22, 26, F.pen, '#d4691f', 'center', null); }
     c.restore();
   });
   if (S.tip) {
-    const q = ITEMS[S.tip.i], text = seen >= q.need ? (item === q.id ? `${q.name}：${q.note}` : '') : WORDS.lock(WAVES[q.need - 1].name);
+    const q = ITEMS[S.tip.i], text = memberLocked(q) ? WORDS.memberOnly : seen >= q.need ? (item === q.id ? `${q.name}：${q.note}` : '') : WORDS.lock(WAVES[q.need - 1].name);
     if (text) { c.font = `28px ${F.hand}`; const w = c.measureText(text).width + 40; skRect(c, 354 - w / 2, 226, w, 50, 670, 0.8); fillStroke(c, '#fffdf6', 2.4); label(c, text, 354, 252, 28, F.hand, PEN, 'center', null); }
   }
 }
@@ -1306,7 +1415,16 @@ function drawIcon(c, k, x, y, s, sd) {
   c.save(); c.translate(x, y); c.scale(s, s);
   const cloud = (dy, col = '#cfd5e0') => { skPath(c, [[-30, dy + 6], [-24, dy - 10], [-8, dy - 18], [10, dy - 18], [26, dy - 8], [30, dy + 6], [0, dy + 10]], sd, true, 0.8); fillStroke(c, col, 2.8); };
   const rain = (n, l) => { pen(c, 3, BLUE); c.beginPath(); for (let i = 0; i < n; i++) { const q = (i - (n - 1) / 2) * (48 / n); c.moveTo(q + 2, 8 + (i % 2) * 6); c.lineTo(q - 2, 8 + l + (i % 2) * 6); } c.stroke(); };
-  if (k === 'rain') { cloud(-8); rain(3, 10); } else if (k === 'heavy') { rain(7, 20); cloud(-10, '#9aa3b5'); }
+  const wv = (dy, col = '#4a8fc8') => { pen(c, 4, col); c.beginPath(); for (let x = -30; x <= 30; x += 3) { const y = dy + Math.sin(x * 0.17) * 6; x === -30 ? c.moveTo(x, y) : c.lineTo(x, y); } c.stroke(); };
+  if (k === 'bird') { cloud(-14); drawThing(c, 'poop', -10, 14, 8, 0.4, sd); drawThing(c, 'poop', 14, 24, 6, 0.4, sd + 1); }
+  else if (k === 'laundry') drawThing(c, 'laundry', 0, 2, 22, 0, sd); else if (k === 'bucket') drawThing(c, 'bucket', 0, 0, 26, 0.2, sd);
+  else if (k === 'swell') { wv(-8); wv(8); wv(24); } else if (k === 'gull') drawThing(c, 'gull', 0, 4, 17, 0.3, sd);
+  else if (k === 'bigwave') { c.beginPath(); c.moveTo(-32, 24); c.quadraticCurveTo(-30, -8, 0, -22); c.quadraticCurveTo(20, -30, 30, -12); c.quadraticCurveTo(14, -14, 10, -4); c.quadraticCurveTo(26, 6, 32, 24); c.closePath(); fillStroke(c, '#7fc0e6', 3); }
+  else if (k === 'jelly') drawThing(c, 'jelly', 0, -4, 20, 0.4, sd); else if (k === 'fish') drawThing(c, 'fish', -4, 2, 17, 0.6, sd); else if (k === 'anchor') drawThing(c, 'anchor', 0, 0, 26, 0, sd);
+  else if (k === 'whirl') { pen(c, 5, '#2f8f9d'); for (const o of [0, Math.PI]) { c.beginPath(); for (let i = 0; i <= 20; i++) { const a = o + i / 20 * 4, r = 6 + i * 1.2; const px = Math.cos(a) * r, py = Math.sin(a) * r * 0.9; i ? c.lineTo(px, py) : c.moveTo(px, py); } c.stroke(); } }
+  else if (k === 'surge') { rain(5, 14); wv(14); wv(28); } else if (k === 'seastorm') { cloud(-14, '#8a93aa'); skPath(c, [[4, -8], [-8, 10], [0, 10], [-5, 24], [12, 4], [4, 4], [10, -8]], sd, true, 0.2); fillStroke(c, '#f7d23c', 2.4); wv(28); }
+  else if (k === 'iceberg') drawThing(c, 'iceberg', -2, 6, 22, 0, sd);
+  else if (k === 'rain') { cloud(-8); rain(3, 10); } else if (k === 'heavy') { rain(7, 20); cloud(-10, '#9aa3b5'); }
   else if (k === 'wind') { pen(c, 4); for (let i = 0; i < 3; i++) { const yy = -16 + i * 15, w = 24 - Math.abs(i - 1) * 6; c.beginPath(); c.moveTo(-28, yy); c.lineTo(w - 6, yy); c.arc(w - 6, yy - 7, 7, Math.PI / 2, -Math.PI * 0.9, true); c.stroke(); } }
   else if (k === 'hail') { cloud(-14); for (const [a, b] of [[-18, 10], [2, 20], [20, 8]]) drawThing(c, 'hail', a, b, 7, 0.4, sd + a); }
   else if (k === 'bolt') { cloud(-12, '#9aa3b5'); skPath(c, [[4, -6], [-10, 14], [0, 14], [-6, 32], [14, 8], [4, 8], [12, -6]], sd, true, 0.2); fillStroke(c, '#f7d23c', 2.8); }
@@ -1349,6 +1467,7 @@ function drawClouds(c, dark) {
 }
 // 風でゆれる木・バス停と、竜巻に持ち上げられるベンチ
 function drawProps(c) {
+  if (bonus === 'sea') return;                                            // 海の上は バス停も木もない
   const b = boil, q = Math.abs(S.wind), pull = S.torn ? Math.exp(-Math.pow((S.torn.x - 451) / 230, 2)) * Math.sign(S.torn.x - 451 || 1) : 0, m = lessMotion ? 0.3 : 1;
   const sway = S.wind * 0.26 + pull * 0.35 + Math.sin(S.real * 11) * (q + Math.abs(pull)) * 0.05 * m + Math.sin(S.real * 1.3) * 0.008; boil = 3;
   c.save(); c.globalAlpha = 0.45; c.translate(451, G); c.rotate(sway); pen(c, 2, '#8c8778'); skLine(c, 1, 0, -1, -120, 95, 1.4); c.stroke(); c.rotate(sway * 0.5); skOval(c, -1, -172, 52 + q * 8, 62 - q * 6, 96, 3); fillStroke(c, '#dfe8cf', 2); c.strokeStyle = '#8c8778'; c.stroke(); c.restore();
@@ -1421,9 +1540,9 @@ function drawHud(c) {
   // 耐えた秒数
   label(c, String(Math.floor(S.sec)), W - 66, 60, 62, F.num, PEN, 'right'); label(c, WORDS.sec, W - 38, 68, 28, F.pen, PEN, 'center');
   // えんぴつ（いまの色。ほとんど使い切った時だけ短くなる）。始まったら、どこまで来たかの列にかわる
-  if (S.state !== 'draw') for (let i = 0; i < WAVES.length; i++) drawRoute(c, 72 + i * 64, 1070, i, 0.62);
+  if (S.state !== 'draw') { const n = WAVES.length, sp = n <= 10 ? 64 : 576 / (n - 1), sc = n <= 10 ? 0.62 : 0.52; for (let i = 0; i < n; i++) drawRoute(c, 72 + i * sp, 1070, i, sc); }
   else {
-  const k = Math.min(1, S.ink / CFG.inkLow), col = CFG.colors[S.colorI % CFG.colors.length], x0 = 130 + (S.inkShake > 0 ? Math.sin(S.real * 90) * 5 : 0), y = 1167, L = 40 + 380 * k;
+  const k = Math.min(1, S.ink / CFG.inkLow), col = inkCol(), x0 = 130 + (S.inkShake > 0 ? Math.sin(S.real * 90) * 5 : 0), y = 1167, L = 40 + 380 * k;
   c.save(); c.translate(x0, y); if (S.inkGain > 0) { const q = 1 + Math.sin(S.inkGain / 0.6 * Math.PI) * 0.14; c.scale(q, q); }
   skRect(c, -26, -15, 22, 30, 500, 0.5); fillStroke(c, '#f3b7c0', 2.6);
   skRect(c, -6, -15, L, 30, 501, 0.6); fillStroke(c, S.inkShake > 0 ? '#bbb' : col, 2.8);
@@ -1443,8 +1562,8 @@ function drawHud(c) {
   if (S.state === 'draw' && S.logo < 1) {
     c.save(); c.translate(W / 2 - 6, 102 - S.logo * 260); c.rotate(-0.01);
     skRect(c, -190, -82, 380, 168, 510, 1); fillStroke(c, '#fffdf6', 3); c.fillStyle = 'rgba(242,168,29,.75)'; c.fillRect(-38, -94, 76, 22);
-    label(c, hard ? WORDS.hardList : WORDS.list, 0, -54, 23, F.hand, hard ? '#d8413b' : '#6d6a78', 'center', null);
-    for (let i = 0; i < WAVES.length; i++) drawRoute(c, (i % 5 - 2) * 70, i < 5 ? -10 : 49, i, 0.66);
+    label(c, hard ? WORDS.hardList : bonus ? WORDS.bonusList[bonus] : WORDS.list, 0, -54, 23, F.hand, hard ? '#d8413b' : bonus ? '#a8501a' : '#6d6a78', 'center', null);
+    { const n = WAVES.length, cols = n > 10 ? 7 : 5, sp = n > 10 ? 50 : 70, sc = n > 10 ? 0.52 : 0.66; for (let i = 0; i < n; i++) drawRoute(c, (i % cols - (cols - 1) / 2) * sp, i < cols ? -10 : 49, i, sc); }
     c.restore();
   }
   // 晴れ間：つぎの予報
@@ -1494,7 +1613,7 @@ function drawGhost(c, cx, cy, half, rise, alpha) {
   const draw = to => { c.beginPath(); for (let i = 0; i <= 20; i++) { const q = at(i / 20 * to); i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); } c.stroke(); };
   c.save(); c.globalAlpha = alpha;
   pen(c, 4, '#3a384477'); c.setLineDash([3, 13]); draw(1); c.setLineDash([]);
-  pen(c, CFG.lineW, CFG.colors[S.colorI % CFG.colors.length]); c.globalAlpha = alpha * 0.6; draw(t); c.globalAlpha = alpha;
+  pen(c, CFG.lineW, inkCol()); c.globalAlpha = alpha * 0.6; draw(t); c.globalAlpha = alpha;
   const q = at(t); c.translate(q[0], q[1]); c.rotate(-0.6);
   skRect(c, 8, -54, 18, 50, 720, 0.4); fillStroke(c, '#f7d23c', 2.6); c.beginPath(); c.moveTo(8, -4); c.lineTo(0, 0); c.lineTo(26, -4); c.closePath(); fillStroke(c, '#f0d9b0', 2.6);
   c.restore();
@@ -1520,7 +1639,7 @@ function titleOf(n) { let t = TITLES[0].name; for (const x of TITLES) if (n >= x
 function showResult() {
   if (S.state === 'result') return;
   S.state = 'result'; S.resT = 0; S.shake = 0;
-  S.card = { hard, title: hard && S.wi >= WAVES.length ? WORDS.hardTitle : titleOf(S.wi), clear: S.wi >= WAVES.length, until: S.wi ? waveAt(S.wi - 1).name : '', icon: S.wi ? waveAt(S.wi - 1).icon : '', blob: null };
+  S.card = { hard, bonus, title: hard && S.wi >= WAVES.length ? WORDS.hardTitle : titleOf(S.wi), clear: S.wi >= WAVES.length, until: S.wi ? waveAt(S.wi - 1).name : '', icon: S.wi ? waveAt(S.wi - 1).icon : '', blob: null };
   document.body.classList.add('done');
   $('after').style.visibility = 'visible'; $('save').disabled = true; $('note').textContent = '';
   const mine = S.card;
@@ -1540,12 +1659,12 @@ function drawFigure(c, pic, cx, base, wet, sc, brk) {
   const b = figBox(pic), handFromG = G - S.hy, off = -(b.x0 + b.x1) / 2 * sc;
   const p = { id: 3, type: S.p.type, d: S.p.d, wet, hold: 1, ph: 0.4, flinch: 0, bubble: 0, joy: wet < 40 ? 1 : 0, covered: wet < 40, scared: false, boots: item === 'boots' };
   c.save(); c.translate(cx + clamp(off, -60, 60), base);
-  c.save(); c.translate(-S.hx * sc, 0); drawPerson(c, p, 0, 0, sc, true); if (wet && S.afro) drawAfro(c, p, 0, 0, sc); c.restore();
+  c.save(); c.translate(-S.hx * sc, 0); drawPerson(c, p, 0, 0, sc, true); if (wet && S.afro) drawAfro(c, p, 0, 0, sc); if (item === 'strawhat') drawItem(c, 'strawhat', 0, -S.p.d.h * sc + 6 * sc, sc, 0); c.restore();
   c.translate(0, -handFromG * sc); c.scale(sc, sc);
   pen(c, 8); c.beginPath(); c.moveTo(0, -pic.pole); c.lineTo(0, 14); c.quadraticCurveTo(1, 34, -15, 29); c.stroke(); pen(c, 3.6, '#b98a55'); c.beginPath(); c.moveTo(0, -pic.pole); c.lineTo(0, 12); c.stroke();
   for (const s of pic.strokes) crayonLive(c, s.P, s.col, CFG.lineW);
   let rim = { x: 0, y: -pic.pole }, tp = rim; for (const s of pic.strokes) for (const q of s.P) { if (q.x < rim.x) rim = q; if (q.y < tp.y) tp = q; }
-  if (item === 'teru') drawItem(c, 'teru', rim.x + (rim.x ? 6 : 0), rim.y, 1, 0.06); else if (item === 'rod') drawItem(c, 'rod', tp.x, tp.y, 1); else if (item === 'ribbon') drawItem(c, 'ribbon', 0, -pic.pole * 0.86, 0.9);
+  if (item === 'teru' || item === 'keyring') drawItem(c, item, rim.x + (rim.x ? 6 : 0), rim.y, item === 'teru' ? 1 : 0.9, 0.06); else if (item === 'rod') drawItem(c, 'rod', tp.x, tp.y, 1); else if (item === 'ribbon') drawItem(c, 'ribbon', 0, -pic.pole * 0.86, 0.9);
   if (brk) { const x = brk.x, y = brk.y, q = 1 / sc; pen(c, 5 * q, '#d8413b'); skOval(c, x, y, 27 * q, 25 * q, 812, 1.5); c.stroke(); const s = x < 0 ? -1 : 1; c.save(); c.translate(x + s * 22 * q, y - 54 * q); c.scale(q, q); c.beginPath(); c.arc(0, 0, 28, 0, 6.3); fillStroke(c, '#fffdf6', 2.8); drawIcon(c, brk.icon, 0, 0, 0.64, 814); c.restore(); }   // 最初に折れた所と、折った災害
   c.restore();
 }
@@ -1565,6 +1684,8 @@ function drawResult(c) {
   if (card.clear) ['#e8504a', '#f2a81d', '#55b06a', '#3f8fd6', '#8a6fd1'].forEach((q, i) => { pen(c, 5, q); skLine(c, -230, -386 + i * 5.5, 230, -388 + i * 5.5, 800, 2); c.stroke(); });
   else { pen(c, 5, '#f2a81d'); skLine(c, -230, -384, 230, -386, 800, 2); c.stroke(); }
   if (card.hard) { c.save(); c.translate(236, -352); c.rotate(0.12); c.beginPath(); c.roundRect(-62, -25, 124, 50, 10); c.fillStyle = '#d8413b'; c.fill(); label(c, WORDS.hard, 0, 2, 32, F.pen, '#fff', 'center', null); c.restore(); }
+  if (card.bonus) { c.save(); c.translate(224, -352); c.rotate(0.12); c.font = `30px ${F.pen}`; const bw = c.measureText(WORDS.bonusTag[card.bonus]).width + 28; c.beginPath(); c.roundRect(-bw / 2, -25, bw, 50, 10); c.fillStyle = '#2f8f9d'; c.fill(); label(c, WORDS.bonusTag[card.bonus], 0, 2, 30, F.pen, '#fff', 'center', null); c.restore(); }
+  if (lvl() >= 1) { c.save(); c.translate(-218, ph / 2 - (card.clear ? 46 : 28)); c.rotate(-0.06); c.beginPath(); c.roundRect(-82, -18, 164, 36, 9); c.fillStyle = '#d9467f'; c.fill(); label(c, WORDS.supporter, 0, 2, 22, F.pen, '#fff', 'center', null); c.restore(); }
   // さいしょ → さいご
   pen(c, 2.4, '#3a384466'); skLine(c, -290, 62, 290, 62, 805, 1); c.stroke();
   const fs0 = Math.min(figBox(S.firstPic).sc, figBox(S.lastPic).sc);
@@ -1680,7 +1801,7 @@ function nextSpeed() { speed = speed % 3 + 1; try { localStorage.setItem('kasa-s
 function pickMode(v) { if (S.state !== 'draw' || hard === v) return; setHard(v); sfx(v ? 'thunder' : 'open', 0.5); ui(); }
 reset(); ui();
 requestAnimationFrame(frame);
-for (const [id, f] of [['go', goStorm], ['undo', undo], ['wipe', wipe], ['prev', recall], ['ff', nextSpeed], ['easy', () => pickMode(false)], ['hard', () => pickMode(true)]]) {
+for (const [id, f] of [['go', goStorm], ['undo', undo], ['wipe', wipe], ['prev', recall], ['ff', nextSpeed], ['bonus', cycleBonus], ['easy', () => pickMode(false)], ['hard', () => pickMode(true)]]) {
   $(id).addEventListener('pointerdown', e => e.stopPropagation());
   $(id).addEventListener('click', e => { e.stopPropagation(); audioInit(); if (actx && actx.state === 'suspended') actx.resume(); f(); });
 }
@@ -1691,7 +1812,7 @@ addEventListener('pagehide', hideStop);
 
 /* ---- 確認用（コンソールから。?seed=123 で同じ展開） ---- */
 window.__dbg = {
-  get S() { return S; }, CFG, WAVES, reset, update, render, goStorm, ui, waveAt, topPoint,
+  get S() { return S; }, get bonus() { return bonus; }, setBonus, cycleBonus, syncMember, CFG, WAVES, reset, update, render, goStorm, ui, waveAt, topPoint,
   set item(v) { item = v; }, get item() { return item; }, set seen(v) { seen = v; }, set hard(v) { hard = v; }, get hard() { return hard; },
   set auto(v) { auto = v; }, get auto() { return auto; },
   line(pts) { S.stroke = null; beginStroke(pts[0][0], pts[0][1]); if (!S.stroke) return null; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 8); for (let k = 1; k <= n; k++) moveStroke(lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n)); } return endStroke(); },
@@ -1718,7 +1839,7 @@ window.__dbg = {
 /* ---- 結果の保存・シェア ---- */
 const touch = () => matchMedia('(pointer: coarse)').matches;
 const pageUrl = () => location.protocol.startsWith('http') ? 'https://gunhana.com/kasa-kaite/' : '';
-const shareText = () => WORDS.share(S.card.until, S.sec, S.card.title, S.card.clear, S.card.hard);
+const shareText = () => WORDS.share(S.card.until, S.sec, S.card.title, S.card.clear, S.card.hard, S.card.bonus ? WORDS.bonusTag[S.card.bonus] : '');
 async function shareImage(text) {
   const card = S.card;
   if (!touch() || !navigator.canShare || !card || !card.blob) return false;
@@ -1815,6 +1936,7 @@ $('share').addEventListener('click', async () => {
 })();
 </script>
 <!-- アクセス解析ここまで -->
+<script>window.GH_PERKS=[["月550円",["限定の災害が3つ入った版（ふんの雨・洗濯物・バケツ）","限定の飾りが2つ（カエルのキーホルダー・麦わら帽子）","インクの色が4つ増える（金・銀など）","結果の画像に「★サポーター」の印"]],["月1,100円",["月550円のおまけを全部","＋ 新しい災害のセット「海の上編」（10こ）"]],["月3,300円",["月1,100円と月550円のおまけを全部","＋ 月に1つ、災害や飾りをリクエスト"]]];</script>
 <script src="https://gunhana.com/gunhana-support.js" defer></script>
 </body>
 </html>
