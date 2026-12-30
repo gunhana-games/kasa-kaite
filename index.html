@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
+<script src="lang/lang.js?v=759520e"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>傘かいて！</title>
 <!-- 検索やSNSで表示される説明・カード画像（公開先：https://gunhana.com/kasa-kaite/） -->
@@ -244,6 +245,7 @@ a.gh-howto-open{cursor:pointer;white-space:nowrap;}
 <div id="links">
   <a class="more gh-howto-open" href="#gh-howto">遊び方とコツ</a><a class="more" href="https://gunhana.com/">ほかのゲームも遊ぶ</a>
   <a class="x" href="https://x.com/gunhana_games" target="_blank" rel="noopener">作者のX</a>
+  <div data-gh-lang></div>
   <div data-gh-member></div>
 </div>
 <div data-gh-support></div>
@@ -1773,13 +1775,17 @@ function drawGhost(c, cx, cy, half, rise, alpha) {
 function drawTitle(c) {
   const k = S.logo; if (k <= 0) return;
   c.save(); c.globalAlpha = k; c.translate(0, -(1 - k) * 120);
-  const chars = [...WORDS.title], cw = 104, x0 = W / 2 - (chars.length - 1) * cw / 2;
+  const chars = [...T(WORDS.title)]; c.font = `112px ${F.pen}`;
+  const ws = chars.map(ch => ghLang.id === 'ja' ? 104 : c.measureText(ch).width * 1.04), all = ws.reduce((a, w) => a + w, 0), z = Math.min(1, 660 / all);   // ほかの言語は、字の幅に合わせてならべる
+  c.translate(W / 2, 250 * (1 - z)); c.scale(z, z); let nx = -all / 2;
   chars.forEach((ch, i) => {
-    c.save(); c.translate(x0 + i * cw + hsh(700 + i) * 3, 250 + Math.sin(S.real * 2 + i * 0.9) * 6); c.rotate(hsh(710 + i) * 0.12 + (i - 2) * 0.02);
+    const px = nx + ws[i] / 2; nx += ws[i];
+    c.save(); c.translate(px + hsh(700 + i) * 3, 250 + Math.sin(S.real * 2 + i * 0.9) * 6); c.rotate(hsh(710 + i) * 0.12 + (i - 2) * 0.02);
     const col = CFG.colors[i % CFG.colors.length];
     label(c, ch, 3, 5, 112, F.pen, 'rgba(58,56,68,.18)', 'center', null); label(c, ch, 0, 0, 112, F.pen, col, 'center', PAPER, 16); label(c, ch, 0, 0, 112, F.pen, col, 'center', PEN, 4); c.fillText(ch, 0, 0);
     c.restore();
   });
+  c.scale(1 / z, 1 / z); c.translate(-W / 2, -250 * (1 - z));
   if (best > 0) label(c, `${WORDS.best} ${best}${WORDS.sec}`, W / 2, 342, 26, F.hand, '#6d6a78');
   label(c, WORDS.hint, W / 2, 398, 38, F.hand, PEN); label(c, WORDS.hint2, W / 2, 446, 28, F.hand, '#6d6a78');
   if (!S.stroke) { const [tx, ty] = toWorld(0, -S.pole); drawGhost(c, tx, ty + 58, 170, 66, k); }
