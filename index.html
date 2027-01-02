@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<script src="lang/lang.js?v=759520e"></script>
+<script src="lang/lang.js?v=27e671f"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>傘かいて！</title>
 <!-- 検索やSNSで表示される説明・カード画像（公開先：https://gunhana.com/kasa-kaite/） -->
@@ -24,7 +24,7 @@
   html, body { overscroll-behavior: none; }   /* 下へのスワイプで再読み込みされないように */
   body:not(.done) { height: 100dvh; overflow: hidden; }   /* あそんでいる間は、ページが動かないように画面ぴったりに固定（結果が出たら下の応援欄まで見られる） */
   body { margin: 0; padding: 6px; min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; font-family: "KkHand", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif; background: #cdbf9f; color: #3a3844; text-align: center; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overflow-x: hidden; }
-  #stage { position: relative; margin: 0 auto; width: min(100%, calc((100dvh - 128px) * 0.6)); aspect-ratio: 3 / 5; overflow: hidden; border-radius: 6px; touch-action: none; cursor: crosshair; background: #f7f2e6; box-shadow: 0 3px 0 #b3a482, 0 8px 18px #0003; }
+  #stage { position: relative; margin: 0 auto; width: min(100%, calc((100dvh - 128px - var(--gh-top, 0px)) * 0.6)); aspect-ratio: 3 / 5; overflow: hidden; border-radius: 6px; touch-action: none; cursor: crosshair; background: #f7f2e6; box-shadow: 0 3px 0 #b3a482, 0 8px 18px #0003; }
   #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   #mute { position: absolute; right: 8px; bottom: 8px; margin: 0; padding: 3px 10px; font-size: 12px; background: #fffc; color: #3a3844; border: 1.5px solid #3a3844; }
   button { font-family: "KkPen", "Yu Gothic", sans-serif; font-size: 16px; padding: 9px 16px; margin: 8px 2px 2px; border: 2px solid #3a3844; border-radius: 30px; background: #fff; color: #3a3844; cursor: pointer; }
@@ -65,6 +65,8 @@
   /* 応援欄（gunhana-support.js）は結果が出てから */
   [data-gh-support] { display: none; }
   body.done [data-gh-support] { display: block; }
+  /* 題名より上の細い帯（イベントの案内・月額メンバー）の分だけ、下げる */
+  body.asobi [data-gh-top] { visibility: hidden; }   /* 遊んでいる間は、場所だけ残してかくす（絵が動かないように） */
 </style>
 </head>
 <body>
@@ -220,6 +222,7 @@ a.gh-howto-open{cursor:pointer;white-space:nowrap;}
 })();
 </script>
 <!-- 遊び方とコツここまで -->
+<div data-gh-member data-gh-top></div>
 <div id="stage">
   <canvas id="cv"></canvas>
   <button id="mute"></button>
@@ -246,12 +249,11 @@ a.gh-howto-open{cursor:pointer;white-space:nowrap;}
   <a class="more gh-howto-open" href="#gh-howto">遊び方とコツ</a><a class="more" href="https://gunhana.com/">ほかのゲームも遊ぶ</a>
   <a class="x" href="https://x.com/gunhana_games" target="_blank" rel="noopener">作者のX</a>
   <div data-gh-lang></div>
-  <div data-gh-member></div>
 </div>
 <div data-gh-support></div>
 <audio id="bgm" src="bgm.mp3?v=1" loop preload="auto"></audio>
 
-<script src="scenes.js?v=17"></script>
+<script src="scenes.js?v=18"></script>
 <script src="font.js?v=10"></script>
 <script src="audio.js?v=3"></script>
 <script>
@@ -1933,6 +1935,7 @@ function render() {
 /* ---- 回す ---- */
 let lastT = 0, auto = true, acc = 0;
 function frame(ts) {
+  document.body.classList.toggle('asobi', S.state !== 'draw');
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (ts - lastT) / 1000 || 0); lastT = ts;
   if (document.hidden || !auto) return;

@@ -189,7 +189,7 @@ const WORDS = {
   hint: '最強の傘を かいてみて', hint2: 'かけるのは1回だけ 最後まで耐えられる？',
   next: 'つぎは', survived: '耐えた！', barely: 'ギリギリ…', got: 'もらった！', lock: n => `${n}を耐えると もらえる`, list: 'これから来る災害', clear: '最後まで 耐えた！', welcome: 'どうぞ',
   hardList: 'これから来る災害（ハード）', hard: 'ハード', hardName: 'ハードモード', opened: 'ひらいた！', hardTitle: '伝説の傘', lockHard: n => `${n}を耐えると ハードが ひらく`,
-  memberOnly: '月額メンバー限定です', memberWhere: '下の「月額メンバーの方はこちら」から', seaOnly: '海の上編は ごはんプランの おまけです', bonusBtn: '★ おまけ', bonusName: { snack: '★ 限定の災害', sea: '★ 海の上編' }, bonusList: { snack: 'これから来る災害（限定入り）', sea: 'これから来る災害（海の上）' }, bonusTag: { snack: '限定の災害', sea: '海の上編' }, supporter: '★ サポーター',
+  memberOnly: '月額メンバー限定です', memberWhere: '上の「月額メンバーの方はこちら」から', seaOnly: '海の上編は ごはんプランの おまけです', bonusBtn: '★ おまけ', bonusName: { snack: '★ 限定の災害', sea: '★ 海の上編' }, bonusList: { snack: 'これから来る災害（限定入り）', sea: 'これから来る災害（海の上）' }, bonusTag: { snack: '限定の災害', sea: '海の上編' }, supporter: '★ サポーター',
   sneeze: 'へっくし！', fly: 'あ〜れ〜', full: '満員',
   resultHead: 'わたしの最強の傘', first: 'さいしょ', last: 'さいご',
   until: 'まで 耐えた', none: 'なにも耐えられなかった', sec: '秒', best: 'じこベスト',
